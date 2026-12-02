@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { CalendarX2 } from "lucide-react";
+import { CalendarX2, ClipboardCheck } from "lucide-react";
 import Swal from "sweetalert2";
 import { Table } from "../components/Table";
-import { getMentoringSessionsReport } from "../services/mentorshipService";
+import { getMentoringSessionsReport, reportSessionOutcome } from "../services/mentorshipService";
+import { askSessionOutcome } from "../components/mentoring/askSessionOutcome";
 import { formatDateTime, viewerTimeZone } from "../utils/datetime";
 import { MonthPicker, StatCard, EmptyState, StatusPill } from "../components/mentoring/ReportParts";
 import { STATUS_LABELS, currentMonth, monthLabel, hours } from "../utils/mentoringReport";
@@ -18,6 +19,7 @@ export const MentoringSessions = () => {
     const [status, setStatus] = useState("");
     const [report, setReport] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [reload, setReload] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -27,7 +29,7 @@ export const MentoringSessions = () => {
             .catch(error => Swal.fire("Error", error.message, "error"))
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, [month, mentor, status]);
+    }, [month, mentor, status, reload]);
 
     const summary = report?.summary;
     const rows = (report?.sessions || []).map(s => ({
@@ -35,7 +37,23 @@ export const MentoringSessions = () => {
         when: formatDateTime(s.start),
         student: s.student_email ? `${s.student_name} (${s.student_email})` : s.student_name,
         status_label: STATUS_LABELS[s.status] || s.status,
+        delivered: s.delivered_minutes,
     }));
+
+    const handleOutcome = async (row) => {
+        if (!row.can_report) {
+            Swal.fire("Not available", "An outcome can be reported once a confirmed session has started.", "info");
+            return;
+        }
+        const body = await askSessionOutcome(row);
+        if (!body) return;
+        try {
+            await reportSessionOutcome(row.id, body);
+            setReload(n => n + 1);
+        } catch (error) {
+            Swal.fire("Error", error.message, "error");
+        }
+    };
     const filtered = mentor || status;
 
     const columns = [
@@ -43,7 +61,7 @@ export const MentoringSessions = () => {
         { key: "student", label: "Student" },
         { key: "cohort", label: "Cohort" },
         { key: "mentor_name", label: "Mentor" },
-        { key: "minutes", label: "Min" },
+        { key: "delivered", label: "Min" },
         { key: "reason", label: "Reason" },
         { key: "status_label", label: "Status", render: (_, row) => <StatusPill status={row.status} /> },
     ];
@@ -77,6 +95,8 @@ export const MentoringSessions = () => {
                     <StatCard label="Scheduled" value={summary.scheduled} />
                     <StatCard label="Completed" value={summary.completed} hint={hours(summary.completed_minutes) + " delivered"} />
                     <StatCard label="Cancelled" value={summary.cancelled} />
+                    <StatCard label="No-shows" value={summary.mentor_no_show + summary.student_no_show}
+                        hint={`${summary.mentor_no_show} mentor · ${summary.student_no_show} student`} />
                 </div>
             )}
 
@@ -90,7 +110,8 @@ export const MentoringSessions = () => {
                 </EmptyState>
             ) : (
                 <div className="bg-brand-oat p-2 rounded-lg shadow flex-1 min-h-[300px] overflow-hidden flex flex-col">
-                    <Table data={rows} columns={columns} searchable={true} searchPlaceholder="Search student, mentor, cohort..." hideActions />
+                    <Table data={rows} columns={columns} searchable={true} searchPlaceholder="Search student, mentor, cohort..." onlyRowActions
+                        rowActions={[{ label: "Report outcome (attended / no-show / duration)", icon: ClipboardCheck, onClick: handleOutcome }]} />
                 </div>
             )}
         </div>

@@ -51,6 +51,18 @@ export const cancelMyMentorship = async (id) => {
     return parse(res, "Error cancelling the mentorship");
 };
 
+// How a session really went: { outcome: "completed" | "mentor_no_show" | "student_no_show", actual_minutes? }.
+// Mentors report their own sessions; managers can report any session.
+export const reportMyMentorshipOutcome = async (id, body) => {
+    const res = await fetch(`${API_URL}/my-mentorships/${id}/outcome/`, { method: "POST", headers: getHeaders(), body: JSON.stringify(body) });
+    return parse(res, "Error saving the session outcome");
+};
+
+export const reportSessionOutcome = async (id, body) => {
+    const res = await fetch(`${API_URL}/mentoring-sessions/${id}/outcome/`, { method: "POST", headers: getHeaders(), body: JSON.stringify(body) });
+    return parse(res, "Error saving the session outcome");
+};
+
 // ─── Public booking flow (no CRM session; uses the emailed-code session token) ─
 
 const publicUrl = (path) => `${API_URL}/public/mentorship/${path}`;

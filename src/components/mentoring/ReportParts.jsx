@@ -53,6 +53,8 @@ export const StatusPill = ({ status }) => {
         scheduled: { background: "var(--c-brand-pale)", color: BRAND },
         completed: { background: "color-mix(in srgb, #5FB49C 22%, transparent)", color: INK },
         cancelled: { background: "var(--c-surface-2)", color: MUTED },
+        mentor_no_show: { background: "color-mix(in srgb, #E06C75 22%, transparent)", color: INK },
+        student_no_show: { background: "color-mix(in srgb, #E06C75 22%, transparent)", color: INK },
     }[status] || { background: "var(--c-surface-2)", color: MUTED };
     return (
         <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 999, fontFamily: FONT, fontSize: 12, fontWeight: 700, ...tones }}>

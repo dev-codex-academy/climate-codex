@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { XCircle, ExternalLink } from "lucide-react";
+import { XCircle, ExternalLink, ClipboardCheck } from "lucide-react";
 import Swal from "sweetalert2";
 import { Table } from "../components/Table";
-import { getMyMentorships, cancelMyMentorship } from "../services/mentorshipService";
+import { getMyMentorships, cancelMyMentorship, reportMyMentorshipOutcome } from "../services/mentorshipService";
+import { askSessionOutcome } from "../components/mentoring/askSessionOutcome";
 import { formatDateTime, viewerTimeZone } from "../utils/datetime";
 
 const STATUS_LABELS = { confirmed: "Confirmed", cancelled: "Cancelled" };
+const OUTCOME_LABELS = { mentor_no_show: "Mentor no-show", student_no_show: "Student no-show" };
 
 export const MyMentorships = () => {
     const [rows, setRows] = useState([]);
@@ -27,7 +29,9 @@ export const MyMentorships = () => {
     const shown = (tab === "upcoming" ? upcoming : history).map(r => ({
         ...r,
         when: formatDateTime(r.start),
-        status_label: STATUS_LABELS[r.status] || r.status,
+        status_label: (r.status === "confirmed" && OUTCOME_LABELS[r.outcome])
+            || (r.status === "confirmed" && new Date(r.end).getTime() <= now ? "Completed" : STATUS_LABELS[r.status] || r.status),
+        delivered: r.actual_minutes ?? r.minutes,
         student: r.student_email ? `${r.student_name} (${r.student_email})` : r.student_name,
     }));
 
@@ -50,11 +54,26 @@ export const MyMentorships = () => {
         }
     };
 
+    const handleOutcome = async (row) => {
+        if (!row.can_report) {
+            Swal.fire("Not available", "You can report an outcome once a confirmed session has started.", "info");
+            return;
+        }
+        const body = await askSessionOutcome(row);
+        if (!body) return;
+        try {
+            await reportMyMentorshipOutcome(row.id, body);
+            await load();
+        } catch (error) {
+            Swal.fire("Error", error.message, "error");
+        }
+    };
+
     const columns = [
         { key: "when", label: "When" },
         { key: "student", label: "Student" },
         { key: "cohort", label: "Cohort" },
-        { key: "minutes", label: "Min" },
+        { key: "delivered", label: "Min" },
         { key: "reason", label: "Reason" },
         { key: "status_label", label: "Status" },
     ];
@@ -84,6 +103,7 @@ export const MyMentorships = () => {
                 <Table data={shown} columns={columns} searchable={true} onlyRowActions
                     rowActions={[
                         { label: "Open room", icon: ExternalLink, onClick: (row) => window.open(row.meeting_url, "_blank", "noopener,noreferrer") },
+                        { label: "Report outcome (attended / no-show / duration)", icon: ClipboardCheck, onClick: handleOutcome },
                         { label: "Cancel meeting", icon: XCircle, onClick: handleCancel },
                     ]} />
             </div>

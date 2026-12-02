@@ -1,6 +1,9 @@
 // Helpers of the monthly mentoring reports (Mentoring Sessions / My Monthly Report).
 
-export const STATUS_LABELS = { scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled" };
+export const STATUS_LABELS = {
+    scheduled: "Scheduled", completed: "Completed", cancelled: "Cancelled",
+    mentor_no_show: "Mentor no-show", student_no_show: "Student no-show",
+};
 
 // Current month as "YYYY-MM" in Honduras time — the same month the API defaults to.
 export const currentMonth = () => {

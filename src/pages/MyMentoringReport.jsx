@@ -78,12 +78,13 @@ export const MyMentoringReport = () => {
         when: formatDateTime(s.start),
         student: s.student_email ? `${s.student_name} (${s.student_email})` : s.student_name,
         status_label: STATUS_LABELS[s.status] || s.status,
+        delivered: s.delivered_minutes,
     }));
     const columns = [
         { key: "when", label: "Date" },
         { key: "student", label: "Student" },
         { key: "cohort", label: "Cohort" },
-        { key: "minutes", label: "Min" },
+        { key: "delivered", label: "Min" },
         { key: "reason", label: "Reason" },
         { key: "status_label", label: "Status", render: (_, row) => <StatusPill status={row.status} /> },
     ];
@@ -105,6 +106,8 @@ export const MyMentoringReport = () => {
                         <StatCard label="Delivered" value={summary.completed} hint={hours(summary.completed_minutes)} />
                         <StatCard label="Scheduled" value={summary.scheduled} />
                         <StatCard label="Cancelled" value={summary.cancelled} />
+                        <StatCard label="No-shows" value={summary.mentor_no_show + summary.student_no_show}
+                            hint={`${summary.mentor_no_show} mentor · ${summary.student_no_show} student`} />
                         <StatCard label="Hours available" value={report.availability ? hours(report.availability.available_minutes) : "—"} hint="Weekly hours this month, minus time off" />
                     </div>
 

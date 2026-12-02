@@ -203,8 +203,15 @@ export const BookMentorship = () => {
         );
     }
 
-    const usedHours = Math.round((me.week_used_minutes / 60) * 10) / 10;
+    const toHours = (minutes) => Math.round((minutes / 60) * 10) / 10;
+    const usedHours = toHours(me.week_used_minutes);
+    const nextWeekUsed = me.weeks?.[1] ? toHours(me.weeks[1].used_minutes) : 0;
     const limitHours = me.week_limit_minutes / 60;
+    // Quota week (Monday-Sunday, Honduras) that a slot falls in, so the student sees what is left THAT week.
+    const weekOf = (iso) => me.weeks?.find(w => new Date(iso) >= new Date(w.start) && new Date(iso) < new Date(w.end));
+    const minutesLeft = (iso) => { const w = weekOf(iso); return w ? me.week_limit_minutes - w.used_minutes : Infinity; };
+    const weekFirstDaySlot = day && (slotsByDay[day] || [])[0];
+    const dayWeek = weekFirstDaySlot ? weekOf(weekFirstDaySlot.start) : null;
     const reasonOk = reason.trim().length >= MIN_REASON;
 
     const availableDays = new Set(Object.keys(slotsByDay));
@@ -228,7 +235,7 @@ export const BookMentorship = () => {
             `}</style>
             <div style={{ ...cardStyle, marginBottom: 16 }}>
                 <p style={{ fontSize: 17, fontWeight: 600 }}>Hello {me.student_name}</p>
-                <p style={{ fontSize: 14, color: MUTED }}>{me.cohort} · You can book up to {limitHours} hours per week (this week: {usedHours} h used).</p>
+                <p style={{ fontSize: 14, color: MUTED }}>{me.cohort} · You can book up to {limitHours} hours per week (this week: {usedHours} h used, next week: {nextWeekUsed} h used). The limit counts every session you book, with any mentor, from Monday to Sunday (Honduras time).</p>
                 {me.upcoming.length > 0 && (
                     <div style={{ marginTop: 12 }}>
                         <p style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Your upcoming sessions</p>
@@ -278,13 +285,24 @@ export const BookMentorship = () => {
                         </div>
                         {day && (
                             <div className="bk-pane">
-                                <p style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 700, color: INK }}>{dayLabel}</p>
+                                <p style={{ margin: "0 0 4px", fontSize: 15, fontWeight: 700, color: INK }}>{dayLabel}</p>
+                                {dayWeek && (
+                                    <p style={{ margin: "0 0 12px", fontSize: 12, color: MUTED }}>
+                                        This week: {toHours(dayWeek.used_minutes)} of {limitHours} h used
+                                        {minutesLeft(weekFirstDaySlot.start) < mentor.slot_minutes ? ". Limit reached, pick another week or cancel a session." : "."}
+                                    </p>
+                                )}
                                 <div style={{ maxHeight: 360, overflowY: "auto", paddingRight: 4 }}>
-                                    {(slotsByDay[day] || []).map(s => (
-                                        <button key={s.start} type="button" className="bk-time" aria-pressed={slot?.start === s.start} onClick={() => setSlot(s)}>
-                                            {formatTime(s.start)}
-                                        </button>
-                                    ))}
+                                    {(slotsByDay[day] || []).map(s => {
+                                        const full = minutesLeft(s.start) < mentor.slot_minutes;
+                                        return (
+                                            <button key={s.start} type="button" className="bk-time" aria-pressed={slot?.start === s.start} disabled={full}
+                                                style={full ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
+                                                title={full ? "You reached the weekly limit for this week" : undefined} onClick={() => setSlot(s)}>
+                                                {formatTime(s.start)}
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
